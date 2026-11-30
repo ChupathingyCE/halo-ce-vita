@@ -304,16 +304,30 @@ DWORD WINAPI XInputGetState(HANDLE device, PXINPUT_STATE state)
 	platform_pump_events();
 	state->dwPacketNumber = ++gamepad.packet;
 	vita_pad_state(&state->Gamepad);
+	{
+		/* (the system's keyboard is up: it reads the pad itself; and once
+		it has gone, the button that closed it is not the game's either,
+		nor the Guide's: vita_platform.c) */
+		extern int vita_ime_active;
+		void vita_ime_pump(int buttons_held);
+		int held = state->Gamepad.wButtons != 0, index;
+
+		for (index = 0; index < 8; index++)
+			held |= state->Gamepad.bAnalogButtons[index] > 30;
+		vita_ime_pump(held);
+		if (vita_ime_active)
+		{
+			memset(&state->Gamepad, 0, sizeof(state->Gamepad));
+#ifdef HALO_GAME_BROWSER
+			guide_held = 0;
+			vita_guide_chord_presses = 0;
+			return ERROR_SUCCESS;
+#endif
+		}
+	}
 #ifdef HALO_GAME_BROWSER
 	guide_take(&state->Gamepad);
 #endif
-	{
-		/* (the system's keyboard is up: it reads the pad itself) */
-		extern int vita_ime_active;
-
-		if (vita_ime_active)
-			memset(&state->Gamepad, 0, sizeof(state->Gamepad));
-	}
 	return ERROR_SUCCESS;
 }
 

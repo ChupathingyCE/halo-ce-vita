@@ -115,12 +115,17 @@ void vita_host_clocks_set(int level);
 when HALO_BATTERY_LOG asks (unset: in a pre-release build) */
 void vita_host_battery_log(void);
 /* the system's keyboard (vita_ime.c): opened over the game with a title and
-text (UTF-8), at most maximum_length characters, its text shown as dots
-for a password; 0 when it opened. Polled once a frame: 0 while it is up, 1
-and the text typed (printable ASCII) when it was entered, -1 when it was
-cancelled or is not open */
-int vita_ime_open(const char *title, const char *text, int maximum_length, int password);
-int vita_ime_poll(char *text, int size);
+text (UTF-16, the game's wchar_t), at most maximum_length characters (64
+at most), its text shown as dots for a password; 0 when it opened. Polled
+once a frame: 0 while it is up, 1 and the text entered (UTF-16, at most
+size units with its terminator) when it was entered, -1 when it was
+cancelled or is not open. close puts it away unanswered; service, once a
+frame, ends one put away once the system has done with it. The game should
+see no buttons while it is open */
+int vita_ime_open(const unsigned short *title, const unsigned short *text, int maximum_length, int password);
+int vita_ime_poll(unsigned short *text, int size);
+void vita_ime_close(void);
+void vita_ime_service(void);
 /* (the Delta Guide's battery) 1 on the battery, 2 charging or on the
 charger; the charge in percent, -1 when not known */
 int vita_host_power_state(int *percent);
@@ -230,15 +235,6 @@ void vita_adhoc_leave(void);
 /* 0 not in a group, 1 joining (the dialog is up: the game should see no
 buttons), 2 in a group, -1 the last attempt failed; a line saying so */
 int vita_adhoc_state(char *text, int size);
-/* the system's keyboard (vita_ime.c), for a line of text the settings
-panel asks for (the Play page's lobby name and password): opens it over the
-game with this title and text (ASCII, at most maximum_length characters;
-password: the characters hidden). 0 if it opened */
-int vita_ime_open(const char *title, const char *text, int maximum_length, int password);
-/* while it is open, 0; once closed, 1 with the text typed in text (its
-printable ASCII characters; others are left out), or -1 if it was
-cancelled or failed. The game should see no buttons while it is open */
-int vita_ime_poll(char *text, int size);
 /* (debug) HALO_ADHOC_PROBE=1: logs what the Vita's ad hoc libraries do
 (vita_net.c) */
 void vita_net_adhoc_probe(void);

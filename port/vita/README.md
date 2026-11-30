@@ -59,6 +59,7 @@ which files wait on which pull request.
 | `host/vita_gxm.c`, `platform/d3d8_gxm.c`, `vita_textures.c`, `nv2a_*_cg.c` | the Direct3D device on GXM (in d3d8_gl.c's place), its Cg translators, texture cache and shader cache; `app0/shaders.pak` the shipped programs |
 | `host/vita_input.c`, `vita_controls.c`, `vita_ctrl_ports.c`, `platform/vita_pad.c`, `vita_xinput.c` | buttons, sticks, touch zones, the rear pad's guard, gyro aiming, as XInput |
 | `host/vita_net.c` | sockets over SceNet |
+| `host/vita_ime.c`, `platform/vita_platform.c` | the system's keyboard (the IME dialog) for the game's text: the on-screen keyboard's (a profile's name, a map search), the menus' text fields (a game's name, a password), the Guide's search; the game's `HALO_CONSOLE_SYSTEM_KEYBOARD` asks for it (`console_system_keyboard_*`), and the game list's passwords take what it typed as keys |
 | `host/vita_clocks.c`, `vita_fourth_core.c`, `vita_cpu.c` | clocks, the fourth core, core load |
 | `platform/vita_platform.c` | the window and events the game asks of `sdl_platform.c` |
 | `setup/`, `host/vita_setup.c` | the first start's screens before the game (the game's `HALO_CONSOLE_SETUP_SCREENS` hooks): the maps found on the card, a disc image's maps copied in, the updater's screens; drawn by the processor into the display's own buffers, `tests/setup_test.c` and `tools/vita_setup_test.py` run them on Linux |
@@ -119,6 +120,6 @@ application on the dev Vita 14 s after it started.
   Vita builds with is the desktop's 20 MB, and the game writes all of it to
   the memory card at once (the Xbox wrote 3.3 MB).
 - Not yet: Link Profile and the Online Games screen (the Delta Guide is not
-  built for consoles), the system keyboard for text boxes, movies,
-  Custom Edition maps, an updater.
+  built for consoles), movies, Custom Edition maps, an updater. Text chat
+  has no keyboard yet (nothing opens it from the pad).
 - "failed to change bitmap hardware format" lines in debug.txt at start.

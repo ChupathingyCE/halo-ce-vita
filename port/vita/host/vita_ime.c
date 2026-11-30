@@ -1,14 +1,17 @@
 /*
 VITA_IME.C
 
-The system's keyboard (the IME dialog) for the game's text fields: Online
-Games' password (the game's platform_text_field, platform/vita_platform.c),
-from Halo CE Vita's (where it typed the settings panel's lobby name and
-password). The dialog is one of the system's common dialogs, drawn over the
-game's frames while vgxm_common_dialog(1) holds (vita_gxm.c) and reading the
-pad itself; the platform layer polls it once a frame (vita_ime_poll) and
-hands the game no buttons meanwhile. The text goes in and out as UTF-16;
-only printable ASCII is kept (what the game's fields take).
+The system's keyboard (the IME dialog) for the game's text: its on-screen
+keyboard (a profile's name, a search), the menus' text fields (a game's
+name, a password) and the Guide's search (the game's
+HALO_CONSOLE_SYSTEM_KEYBOARD, platform/vita_platform.c's
+console_system_keyboard_*), and the fields that still type keys into the
+game (the game list's passwords: platform_text_field). From Halo CE Vita's
+(where it typed the settings panel's lobby name and password). The dialog
+is one of the system's common dialogs, drawn over the game's frames while
+vgxm_common_dialog(1) holds (vita_gxm.c) and reading the pad itself; the
+platform layer polls it once a frame (vita_ime_poll) and hands the game no
+buttons meanwhile. The text goes in and out as UTF-16, the game's wchar_t.
 */
 
 #include <psp2/apputil.h>
@@ -26,9 +29,10 @@ only printable ASCII is kept (what the game's fields take).
 #define IME_TEXT_SIZE 64
 
 static SceWChar16 ime_title[SCE_IME_DIALOG_MAX_TITLE_LENGTH];
-static SceWChar16 ime_initial[IME_TEXT_SIZE];
+static SceWChar16 ime_initial[IME_TEXT_SIZE + 1];
 static SceWChar16 ime_input[IME_TEXT_SIZE + 1];
-static int ime_open;
+/* 0 none, 1 up, 2 put away (sceImeDialogAbort) and not yet ended */
+static int ime_state;
 
 static void ime_log(const char *step, int result)
 {
@@ -38,41 +42,42 @@ static void ime_log(const char *step, int result)
 	vita_host_log(line);
 }
 
-/* UTF-8 text (a translated title, lang.c; the lobby names' printable
-ASCII) as UTF-16, the Basic Multilingual Plane's */
-static void ascii_to_utf16(SceWChar16 *out, int size, const char *text)
+static void utf16_copy(SceWChar16 *out, int size, const unsigned short *text)
 {
 	int length = 0;
 
-	while (text && *text && length < size - 1)
+	while (text && text[length] && length < size - 1)
 	{
-		unsigned int character = (unsigned char)*text++;
-
-		if (character >= 0xE0 && (text[0] & 0xC0) == 0x80 && (text[1] & 0xC0) == 0x80)
-		{
-			character = ((character & 0x0F) << 12) | (((unsigned char)text[0] & 0x3Fu) << 6) |
-				((unsigned char)text[1] & 0x3Fu);
-			text += 2;
-		}
-		else if (character >= 0xC0 && (text[0] & 0xC0) == 0x80)
-		{
-			character = ((character & 0x1F) << 6) | ((unsigned char)text[0] & 0x3Fu);
-			text++;
-		}
-		while ((*text & 0xC0) == 0x80)
-			text++;
-		out[length++] = (SceWChar16)character;
+		out[length] = text[length];
+		length++;
 	}
 	out[length] = 0;
 }
 
-int vita_ime_open(const char *title, const char *text, int maximum_length, int password)
+/* (a dialog put away: ended once the system has finished with it) */
+void vita_ime_service(void)
+{
+	int status;
+
+	if (ime_state != 2)
+		return;
+	status = sceImeDialogGetStatus();
+	if (status != SCE_COMMON_DIALOG_STATUS_FINISHED && status >= 0)
+		return;
+	vgxm_common_dialog(0);
+	ime_log("sceImeDialogTerm (put away)", sceImeDialogTerm());
+	memset(ime_input, 0, sizeof(ime_input));
+	ime_state = 0;
+}
+
+int vita_ime_open(const unsigned short *title, const unsigned short *text, int maximum_length, int password)
 {
 	static int configured;
 	SceImeDialogParam parameters;
 	int result;
 
-	if (ime_open)
+	vita_ime_service();
+	if (ime_state)
 		return -1;
 	if (!configured)
 	{
@@ -90,8 +95,8 @@ int vita_ime_open(const char *title, const char *text, int maximum_length, int p
 	}
 	if (maximum_length < 1 || maximum_length > IME_TEXT_SIZE)
 		maximum_length = IME_TEXT_SIZE;
-	ascii_to_utf16(ime_title, SCE_IME_DIALOG_MAX_TITLE_LENGTH, title);
-	ascii_to_utf16(ime_initial, maximum_length + 1 < IME_TEXT_SIZE ? maximum_length + 1 : IME_TEXT_SIZE, text);
+	utf16_copy(ime_title, SCE_IME_DIALOG_MAX_TITLE_LENGTH, title);
+	utf16_copy(ime_initial, maximum_length + 1, text);
 	memset(ime_input, 0, sizeof(ime_input));
 	sceImeDialogParamInit(&parameters);
 	parameters.supportedLanguages = SCE_IME_LANGUAGE_ENGLISH;
@@ -108,17 +113,17 @@ int vita_ime_open(const char *title, const char *text, int maximum_length, int p
 	ime_log("sceImeDialogInit", result);
 	if (result < 0)
 		return -1;
-	ime_open = 1;
+	ime_state = 1;
 	vgxm_common_dialog(1);
 	return 0;
 }
 
-int vita_ime_poll(char *text, int size)
+int vita_ime_poll(unsigned short *text, int size)
 {
 	SceImeDialogResult result;
-	int status, code, length = 0, index;
+	int status, code, length = 0;
 
-	if (!ime_open)
+	if (ime_state != 1)
 		return -1;
 	status = sceImeDialogGetStatus();
 	if (status != SCE_COMMON_DIALOG_STATUS_FINISHED && status >= 0)
@@ -128,17 +133,28 @@ int vita_ime_poll(char *text, int size)
 	code = sceImeDialogGetResult(&result);
 	ime_log("sceImeDialogGetResult", code);
 	ime_log("sceImeDialogTerm", sceImeDialogTerm());
-	ime_open = 0;
+	ime_state = 0;
 	if (status < 0 || code < 0 || result.button != SCE_IME_DIALOG_BUTTON_ENTER)
 	{
 		memset(ime_input, 0, sizeof(ime_input));
 		return -1;
 	}
-	for (index = 0; ime_input[index] && length < size - 1; index++)
-		if (ime_input[index] >= 0x20 && ime_input[index] <= 0x7E)
-			text[length++] = (char)ime_input[index];
+	while (ime_input[length] && length < size - 1 && length < IME_TEXT_SIZE)
+	{
+		text[length] = ime_input[length];
+		length++;
+	}
 	text[length] = 0;
 	/* (what was typed - a password, maybe - kept here no longer) */
 	memset(ime_input, 0, sizeof(ime_input));
 	return 1;
+}
+
+void vita_ime_close(void)
+{
+	if (ime_state != 1)
+		return;
+	ime_log("sceImeDialogAbort", sceImeDialogAbort());
+	ime_state = 2;
+	vita_ime_service();
 }

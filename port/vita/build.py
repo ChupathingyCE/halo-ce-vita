@@ -131,6 +131,10 @@ CONSOLE_FEATURES = [
     "-DHALO_DELTA_PLATFORM=_delta_platform_vita",
     # the menus' map list and the Xbox map packs
     "-DHALO_MAP_LIST",
+    # the system's keyboard (the IME dialog, host/vita_ime.c) for the game's
+    # text: its on-screen keyboard, the menus' text fields, the Guide's search
+    # (console_system_keyboard_*, platform/vita_platform.c)
+    "-DHALO_CONSOLE_SYSTEM_KEYBOARD",
     # no page protection for a user application
     "-DHALO_CONSOLE_NO_WRITE_WATCH",
     "-DHALO_CONSOLE_PARTICLE_TICKS",
