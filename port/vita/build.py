@@ -402,7 +402,9 @@ def configure_inputs(port: ConsolePort) -> List[Path]:
     """Files whose change must re-run configure.py."""
     # (every folder of the port's: a file added in a subfolder of overrides/
     # changes that subfolder's time, not overrides/'s)
+    # (only the ones that exist: game/ is optional, and git doesn't keep empty folders)
     folders = [port.path(name) for name in ("host", "platform", "include", "game", "overrides", "app0", "sce_sys")]
+    folders = [folder for folder in folders if folder.is_dir()]
     folders += [path for folder in folders if folder.is_dir() for path in folder.rglob("*") if path.is_dir()]
     return [*folders, port.path("build.py"),
             port.game_path(LINUX_SRC), port.game_path(LINUX_GAME), port.game_path(CONSOLE_GAME),
