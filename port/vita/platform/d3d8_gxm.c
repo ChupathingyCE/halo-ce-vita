@@ -328,6 +328,22 @@ int halo_ui_pointer_update(int menus_active, struct halo_ui_pointer *pointer)
 		return 0;
 	}
 	count = vita_host_front_touches(contacts, 8);
+	{
+		/* the system's keyboard is up (vita_platform.c): the screen is its
+		own, its keys under the fingers, as the pad is (vita_xinput.c); a
+		finger still on the screen as it goes is not the menus' either, until
+		it is lifted (else its lifting would be a tap on the row under it) */
+		extern int vita_ime_active;
+		static int ime_fingers;
+
+		if (vita_ime_active || (ime_fingers && count > 0))
+		{
+			ime_fingers = 1;
+			memset(&touch, 0, sizeof(touch));
+			return 0;
+		}
+		ime_fingers = 0;
+	}
 	if (!vita_touch_pointer(&touch, contacts, count, vita_host_time_us(), (int)halo_screen_width(), &x, &y, &tap,
 		&moved))
 	{
